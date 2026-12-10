@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>凯蒂猫冒险岛 · 种花混色助手 🌸</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap');
+
+    :root {
+      --bg-cream: #FFFBF7;
+      --pink-soft: #FFE4EC;
+      --pink-accent: #FF85A2;
+      --mint-soft: #E6F7EE;
+      --yellow-soft: #FFF8DC;
+    }
+
+    body {
+      font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-cream);
+      color: #5A4A42;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 柔和滚动条 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 可混色卡片呼吸光效 */
+    @keyframes softGlow {
+      0%, 100% {
+        box-shadow: 0 0 0 2px rgba(255, 133, 162, 0.35), 0 4px 12px rgba(255, 133, 162, 0.15);
+      }
+      50% {
+        box-shadow: 0 0 0 4px rgba(255, 133, 162, 0.6), 0 6px 16px rgba(255, 133, 162, 0.25);
+      }
+    }
+
+    .mixable-glow {
+      animation: softGlow 2.4s infinite ease-in-out;
+    }
+
+    /* 弹窗动画 */
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: scale(0.95) translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .animate-pop {
+      animation: popIn 0.2s ease-out forwards;
+    }
+
+    /* 浅色色块内描边保证清晰度 */
+    .swatch-ring {
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+  <!-- 顶部治愈系导航与进度栏 -->
+  <header class="sticky top-0 z-30 bg-[#FFFBF7]/90 backdrop-blur-md border-b border-pink-100/80 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-pink-200 to-rose-300 flex items-center justify-center text-xl shadow-sm">
+          🌸
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-[#5A4A42] leading-tight">
+            凯蒂猫冒险岛 · 种花助手
+          </h1>
+          <p class="text-xs text-[#9C8980]">勾选已有花色，自动高亮可混新色 ✨</p>
+        </div>
+      </div>
+
+      <!-- 顶部功能按钮组 -->
+      <div class="flex items-center gap-2">
+        <button onclick="openModal('treeModal')" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs sm:text-sm font-medium border border-amber-200/70 transition flex items-center gap-1 cursor-pointer">
+          <span>🌿</span><span>配方树</span>
+        </button>
+        <button onclick="openModal('matrixModal')" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-medium border border-emerald-200/70 transition flex items-center gap-1 cursor-pointer">
+          <span>📊</span><span>全图鉴</span>
+        </button>
+        <button onclick="openModal('backupModal')" class="px-3 py-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs sm:text-sm font-medium border border-pink-200/70 transition flex items-center gap-1 cursor-pointer">
+          <span>💾</span><span>存档</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 全岛收集总进度条 -->
+    <div class="max-w-5xl mx-auto px-4 pb-2.5">
+      <div class="flex items-center justify-between text-xs text-[#8C7A70] mb-1">
+        <span id="globalProgressText">全岛图鉴总进度：0 / 243</span>
+        <span id="globalProgressPercent" class="font-bold text-pink-500">0%</span>
+      </div>
+      <div class="w-full h-2 bg-pink-100/70 rounded-full overflow-hidden">
+        <div id="globalProgressBar" class="h-full bg-gradient-to-r from-pink-400 via-rose-400 to-amber-300 rounded-full transition-all duration-500" style="width: 0%"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-6">
+    <!-- 1. 花种切换栏 -->
+    <section class="bg-white rounded-3xl p-4 shadow-sm border border-pink-100/80">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-[#6E5A50] flex items-center gap-1.5">
+          <span>🪴</span> 选择当前花种
+        </h2>
+        <button onclick="openModal('addSpeciesModal')" class="px-3 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-600 text-xs font-bold border border-pink-200 transition cursor-pointer">
+          + 添加新花种
+        </button>
+      </div>
+
+      <!-- 花种横向滚动标签 -->
+      <div id="speciesTabs" class="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+        <!-- JS 动态渲染 -->
+      </div>
+
+      <!-- 当前花种操作栏 -->
+      <div class="mt-3 pt-3 border-t border-pink-50 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="currentSpeciesTitle" class="text-base font-bold text-[#5A4A42]"></span>
+          <span id="currentSpeciesEn" class="text-xs text-[#A39188] bg-[#FFF5F0] px-2 py-0.5 rounded-lg"></span>
+          <span id="currentSpeciesCount" class="text-xs font-bold text-pink-600 bg-pink-50 px-2 py-0.5 rounded-lg"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="fillNativeBtn" onclick="fillNativeColors()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium border border-emerald-200/80 transition cursor-pointer">
+            🌱 一键填入默认原生色
+          </button>
+          <button onclick="askClearCurrent()" class="px-3 py-1.5 rounded-xl bg-stone-50 hover:bg-stone-100 text-stone-600 text-xs font-medium border border-stone-200/80 transition cursor-pointer">
+            🧹 清空当前
+          </button>
+          <button id="deleteCustomBtn" onclick="askDeleteCustom()" class="hidden px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium border border-rose-200/80 transition cursor-pointer">
+            🗑️ 删除花种
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 核心智能高亮面板：当前可混出的新颜色 -->
+    <section class="bg-gradient-to-br from-[#FFF0F5] via-[#FFF8F2] to-[#F3FCF7] rounded-3xl p-4 sm:p-5 shadow-sm border-2 border-pink-200/80">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-rose-600 flex items-center gap-1.5">
+            <span>✨</span> 当前可直接混出的新颜色
+          </h2>
+          <p class="text-xs text-[#8C7A70] mt-0.5">
+            已满足「两种配方色均有 + 尚未拥有目标色」，把它们种在一起施肥吧！
+          </p>
+        </div>
+        <span id="mixableBadge" class="px-3 py-1 rounded-full bg-white text-rose-500 text-xs font-bold shadow-sm border border-pink-100">
+          0 种可混
+        </span>
+      </div>
+
+      <!-- 可混色卡片网格 -->
+      <div id="mixableContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <!-- JS 动态渲染 -->
+      </div>
+
+      <!-- 当无直接可混色时：跨品种传色提示 + 差1色折叠面板 -->
+      <div id="emptyMixableArea" class="hidden space-y-3">
+        <div class="bg-white/80 rounded-2xl p-4 border border-pink-100 text-center">
+          <div class="text-2xl mb-1" id="emptyMixableEmoji">🌼</div>
+          <p class="text-sm font-bold text-[#6E5A50]" id="emptyMixableTitle">当前暂时没有可直接混出的新颜色</p>
+          <p class="text-xs text-[#9C8980] mt-1" id="emptyMixableDesc">可以先点击下方色块勾选已有颜色，或看看下面的跨品种传色建议哦～</p>
+        </div>
+
+        <!-- 跨品种传色智能提示 -->
+        <div id="transferHintsBox" class="hidden bg-amber-50/90 rounded-2xl p-4 border border-amber-200/80">
+          <h3 class="text-xs sm:text-sm font-bold text-amber-800 flex items-center gap-1.5 mb-2">
+            <span>🦋</span> 跨品种传色建议（缺少的核心底色）
+          </h3>
+          <div id="transferHintsList" class="space-y-1.5 text-xs text-amber-900/90"></div>
+        </div>
+      </div>
+
+      <!-- 还差 1 种颜色就能混的候选清单（可折叠） -->
+      <div id="almostMixableWrapper" class="mt-4 pt-3 border-t border-pink-200/50 hidden">
+        <button onclick="toggleAlmostList()" class="w-full flex items-center justify-between text-xs font-bold text-[#8C7A70] hover:text-rose-500 transition cursor-pointer py-1">
+          <span id="almostMixableToggleText">👀 查看「还差 1 种颜色就能混」的候选清单 (0)</span>
+          <span id="almostArrow" class="transition-transform">▼</span>
+        </button>
+        <div id="almostMixableList" class="hidden mt-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <!-- JS 动态渲染 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 交互式 27 色勾选区 -->
+    <section class="space-y-5">
+      <!-- 图例说明 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+        <h2 class="text-base font-bold text-[#5A4A42] flex items-center gap-1.5">
+          <span>🎨</span> 点击色块标记「已拥有」
+        </h2>
+        <div class="flex items-center gap-3 text-xs text-[#8C7A70]">
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span> 已拥有</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-pink-400 inline-block animate-pulse"></span> 可立即混</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-stone-200 inline-block"></span> 未拥有</span>
+        </div>
+      </div>
+
+      <!-- 分组 1：核心底色 (6) -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-pink-100/80">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-[#5A4A42]">🌈 核心底色（6种）</h3>
+            <p class="text-[11px] text-[#9C8980]">无法通过同种混色获得，需原生自带或用其他花种的带图案花跨品种传色</p>
+          </div>
+          <span id="countBase" class="text-xs font-bold text-[#8C7A70] bg-stone-100 px-2.5 py-1 rounded-full">0/6</span>
+        </div>
+        <div id="gridBase" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5"></div>
+      </div>
+
+      <!-- 分组 2：核心深色混色 (8) -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-pink-100/80">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-[#5A4A42]">🌺 核心深色混色（8种）</h3>
+            <p class="text-[11px] text-[#9C8980]">同品种两朵纯色花相邻种植即可混出</p>
+          </div>
+          <span id="countDark" class="text-xs font-bold text-[#8C7A70] bg-stone-100 px-2.5 py-1 rounded-full">0/8</span>
+        </div>
+        <div id="gridDark" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+      </div>
+
+      <!-- 分组 3：浅色系 (13) -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-pink-100/80">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-[#5A4A42]">🧁 浅色系 · 加白混色（13种）</h3>
+            <p class="text-[11px] text-[#9C8980]">任意鲜艳色 + 白色 = 对应的温柔浅色</p>
+          </div>
+          <span id="countTint" class="text-xs font-bold text-[#8C7A70] bg-stone-100 px-2.5 py-1 rounded-full">0/13</span>
+        </div>
+        <div id="gridTint" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 弹窗区域 ==================== -->
+
+  <!-- 弹窗 1：添加自定义花种 -->
+  <div id="addSpeciesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-xl border border-pink-100 animate-pop">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-[#5A4A42]">🌷 添加活动/限定新花种</h3>
+        <button onclick="closeModal('addSpeciesModal')" class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-[#7A6860] mb-1">花种中文名 *</label>
+          <input id="newSpeciesName" type="text" placeholder="例如：万寿菊、玫瑰、蛋蛋花" class="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#7A6860] mb-1">英文名（选填）</label>
+          <input id="newSpeciesEn" type="text" placeholder="例如：Marigold / Rose" class="w-full px-3.5 py-2.5 rounded-xl border border-pink-200 focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#7A6860] mb-1">默认原生色（选填，可多选）</label>
+          <div id="newSpeciesNativePicker" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 bg-[#FFFBF7] rounded-xl border border-pink-100">
+            <!-- JS 动态渲染 -->
+          </div>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button onclick="closeModal('addSpeciesModal')" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-bold cursor-pointer">取消</button>
+        <button onclick="saveNewSpecies()" class="px-4 py-2 rounded-xl bg-pink-400 hover:bg-pink-500 text-white text-xs font-bold shadow-sm cursor-pointer">确认添加</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 2：配方路径树速查器 -->
+  <div id="treeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col p-5 shadow-xl border border-amber-100 animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="text-base font-bold text-[#5A4A42]">🌿 配方路径树速查器</h3>
+          <p class="text-[11px] text-[#9C8980]">选择目标颜色，自动拆解完整培育路线（结合当前花种进度）</p>
+        </div>
+        <button onclick="closeModal('treeModal')" class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 cursor-pointer">✕</button>
+      </div>
+
+      <div class="mb-3">
+        <select id="treeColorSelect" onchange="renderRecipeTree()" class="w-full px-3.5 py-2.5 rounded-xl border border-amber-200 bg-amber-50/50 text-sm font-bold text-[#5A4A42] focus:outline-none focus:ring-2 focus:ring-amber-300">
+          <!-- JS 动态填充 -->
+        </select>
+      </div>
+
+      <div id="recipeTreeContent" class="flex-1 overflow-y-auto bg-[#FFFBF7] rounded-2xl p-4 border border-amber-100/80 space-y-2">
+        <!-- JS 动态渲染路径树 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 3：全图鉴二维矩阵总览 -->
+  <div id="matrixModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[88vh] flex flex-col p-4 sm:p-5 shadow-xl border border-emerald-100 animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h3 class="text-base font-bold text-[#5A4A42]">📊 全岛花色图鉴总览</h3>
+          <p class="text-[11px] text-[#9C8980]">点击任意格子可直接切换拥有状态，横滑查看全部 27 色</p>
+        </div>
+        <button onclick="closeModal('matrixModal')" class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 cursor-pointer">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-auto rounded-2xl border border-pink-100">
+        <table id="matrixTable" class="w-full border-collapse text-xs">
+          <!-- JS 动态渲染 -->
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 4：存档导出/导入 -->
+  <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-xl border border-pink-100 animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-[#5A4A42]">💾 存档备份与跨设备同步</h3>
+        <button onclick="closeModal('backupModal')" class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-[#8C7A70] mb-3">
+        进度已自动保存在当前浏览器中。如需在手机、iPad 和电脑间同步，可复制下方 JSON 存档码并在另一台设备粘贴导入：
+      </p>
+      <textarea id="backupTextarea" rows="5" class="w-full p-3 rounded-xl border border-pink-200 bg-[#FFFBF7] text-xs font-mono text-[#5A4A42] focus:outline-none focus:ring-2 focus:ring-pink-300" placeholder="这里会显示你的存档 JSON..."></textarea>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <button onclick="copyBackupJson()" class="px-3.5 py-2 rounded-xl bg-pink-100 hover:bg-pink-200 text-pink-700 text-xs font-bold transition cursor-pointer">
+          📋 一键复制存档
+        </button>
+        <button onclick="importBackupJson()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+          📥 粘贴并导入覆盖
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 5：通用确认框（替代原生 confirm） -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl max-w-xs w-full p-5 shadow-xl border border-pink-100 animate-pop text-center">
+      <div class="text-3xl mb-2">🌸</div>
+      <h3 id="confirmTitle" class="text-sm font-bold text-[#5A4A42] mb-1">确认操作？</h3>
+      <p id="confirmDesc" class="text-xs text-[#8C7A70] mb-4"></p>
+      <div class="flex justify-center gap-2.5">
+        <button onclick="closeModal('confirmModal')" class="flex-1 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-bold cursor-pointer">取消</button>
+        <button id="confirmOkBtn" class="flex-1 py-2 rounded-xl bg-rose-400 hover:bg-rose-500 text-white text-xs font-bold shadow-sm cursor-pointer">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部轻量 Toast 提示 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#5A4A42] text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-all duration-300">
+    提示信息
+  </div>
+
+  <script>
+    // ==================== 1. 基础游戏数据定义 ====================
+
+    const COLORS = [
+      // 6 种核心底色
+      { id: 'white',    name: '白色',   en: 'White',     hex: '#FFFFFF', group: 'base', darkText: true,  recipe: null },
+      { id: 'red',      name: '红色',   en: 'Red',       hex: '#E53935', group: 'base', darkText: false, recipe: null },
+      { id: 'yellow',   name: '黄色',   en: 'Yellow',    hex: '#FDD835', group: 'base', darkText: true,  recipe: null },
+      { id: 'blue',     name: '蓝色',   en: 'Blue',      hex: '#1E88E5', group: 'base', darkText: false, recipe: null },
+      { id: 'sky',      name: '天蓝',   en: 'Sky',       hex: '#64B5F6', group: 'base', darkText: false, recipe: null },
+      { id: 'hot_pink', name: '玫红',   en: 'Hot Pink',  hex: '#EC407A', group: 'base', darkText: false, recipe: null },
+
+      // 8 种核心深色混色
+      { id: 'orange',   name: '橙色',   en: 'Orange',    hex: '#FB8C00', group: 'dark', darkText: false, recipe: ['red', 'yellow'] },
+      { id: 'coral',    name: '珊瑚色', en: 'Coral',     hex: '#FF7043', group: 'dark', darkText: false, recipe: ['red', 'orange'] },
+      { id: 'green',    name: '绿色',   en: 'Green',     hex: '#43A047', group: 'dark', darkText: false, recipe: ['yellow', 'blue'] },
+      { id: 'lime',     name: '青柠色', en: 'Lime',      hex: '#9CCC65', group: 'dark', darkText: true,  recipe: ['yellow', 'green'] },
+      { id: 'teal',     name: '蓝绿色', en: 'Teal',      hex: '#009688', group: 'dark', darkText: false, recipe: ['green', 'sky'] },
+      { id: 'violet',   name: '紫罗兰', en: 'Violet',    hex: '#8E24AA', group: 'dark', darkText: false, recipe: ['red', 'blue'] },
+      { id: 'indigo',   name: '靛蓝色', en: 'Indigo',    hex: '#3F51B5', group: 'dark', darkText: false, recipe: ['blue', 'violet'] },
+      { id: 'magenta',  name: '品红',   en: 'Magenta',   hex: '#D81B60', group: 'dark', darkText: false, recipe: ['violet', 'hot_pink'] },
+
+      // 13 种浅色系（加白色）
+      { id: 'warm_pink',  name: '暖粉',     en: 'Warm Pink',  hex: '#FF8A80', group: 'tint', darkText: true, recipe: ['red', 'white'] },
+      { id: 'peach',      name: '蜜桃',     en: 'Peach',      hex: '#FFCC80', group: 'tint', darkText: true, recipe: ['orange', 'white'] },
+      { id: 'blush',      name: '腮红粉',   en: 'Blush',      hex: '#FFAB91', group: 'tint', darkText: true, recipe: ['coral', 'white'] },
+      { id: 'cream',      name: '奶油',     en: 'Cream',      hex: '#FFF59D', group: 'tint', darkText: true, recipe: ['yellow', 'white'] },
+      { id: 'mint',       name: '薄荷',     en: 'Mint',       hex: '#A5D6A7', group: 'tint', darkText: true, recipe: ['green', 'white'] },
+      { id: 'pistachio',  name: '开心果',   en: 'Pistachio',  hex: '#DCEDC8', group: 'tint', darkText: true, recipe: ['lime', 'white'] },
+      { id: 'seafoam',    name: '海沫绿',   en: 'Seafoam',    hex: '#80CBC4', group: 'tint', darkText: true, recipe: ['teal', 'white'] },
+      { id: 'ice',        name: '冰蓝',     en: 'Ice',        hex: '#90CAF9', group: 'tint', darkText: true, recipe: ['blue', 'white'] },
+      { id: 'cloud',      name: '云朵',     en: 'Cloud',      hex: '#E1F5FE', group: 'tint', darkText: true, recipe: ['sky', 'white'] },
+      { id: 'lilac',      name: '丁香',     en: 'Lilac',      hex: '#CE93D8', group: 'tint', darkText: true, recipe: ['violet', 'white'] },
+      { id: 'periwinkle', name: '长春花蓝', en: 'Periwinkle', hex: '#9FA8DA', group: 'tint', darkText: true, recipe: ['indigo', 'white'] },
+      { id: 'cool_pink',  name: '冷粉',     en: 'Cool Pink',  hex: '#F48FB1', group: 'tint', darkText: true, recipe: ['hot_pink', 'white'] },
+      { id: 'pink',       name: '粉红',     en: 'Pink',       hex: '#F8BBD0', group: 'tint', darkText: true, recipe: ['magenta', 'white'] }
+    ];
+
+    const COLOR_MAP = Object.fromEntries(COLORS.map(c => [c.id, c]));
+
+    const BUILTIN_SPECIES = [
+      { id: 'dandelily',   name: '蒲公英百合',   en: 'Dandelily',    native: ['red', 'yellow', 'white'] },
+      { id: 'bellbutton',  name: '铃兰/风铃草',  en: 'Bellbutton',   native: ['blue', 'yellow', 'white'] },
+      { id: 'tulias',      name: '郁金香',       en: 'Tulias',       native: ['red', 'yellow', 'violet'] },
+      { id: 'penstemum',   name: '彭斯特姆',     en: 'Penstemum',    native: ['green', 'sky', 'white'] },
+      { id: 'hibiscus',    name: '木槿/芙蓉',    en: 'Hibiscus',     native: ['hot_pink'] },
+      { id: 'thistle',     name: '蓟草',         en: 'Thistle',      native: ['violet'] },
+      { id: 'ghostgleam',  name: '幽灵闪烁花',   en: 'Ghostgleam',   native: ['white'] },
+      { id: 'heavynettle', name: '重荨麻',       en: 'Heavy Nettle', native: ['orange'] },
+      { id: 'anemone',     name: '银莲花',       en: 'Anemone',      native: ['blue'] }
+    ];
+
+    const STORAGE_KEY = 'hkia_flower_helper_v1';
+
+    // ==================== 2. 应用状态管理 ====================
+
+    let state = {
+      currentSpeciesId: 'dandelily',
+      customSpecies: [], // { id, name, en, native: [] }
+      owned: {}          // { speciesId: ['red', 'yellow', ...] }
+    };
+
+    let showAlmostList = false;
+    let newSpeciesSelectedNatives = new Set();
+    let confirmCallback = null;
+
+    function getAllSpecies() {
+      return [...BUILTIN_SPECIES, ...state.customSpecies];
+    }
+
+    function getCurrentSpecies() {
+      return getAllSpecies().find(s => s.id === state.currentSpeciesId) || BUILTIN_SPECIES[0];
+    }
+
+    function getOwnedSet(speciesId) {
+      return new Set(state.owned[speciesId] || []);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('保存本地存档失败:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state.currentSpeciesId = parsed.currentSpeciesId || 'dandelily';
+            state.customSpecies = Array.isArray(parsed.customSpecies) ? parsed.customSpecies : [];
+            state.owned = parsed.owned && typeof parsed.owned === 'object' ? parsed.owned : {};
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('读取本地存档失败:', e);
+      }
+      // 首次打开：默认替蒲公英百合勾选原生色，方便一眼体验高亮混色效果
+      state.owned['dandelily'] = ['red', 'yellow', 'white'];
+      saveState();
+    }
+
+    // ==================== 3. 核心业务逻辑计算 ====================
+
+    // 计算当前花种的可混色 & 差1色清单
+    function computeMixStatus(speciesId) {
+      const owned = getOwnedSet(speciesId);
+      const mixable = [];
+      const almost = [];
+
+      COLORS.forEach(c => {
+        if (!c.recipe || owned.has(c.id)) return;
+        const [r1, r2] = c.recipe;
+        const has1 = owned.has(r1);
+        const has2 = owned.has(r2);
+
+        if (has1 && has2) {
+          mixable.push(c);
+        } else if (has1 || has2) {
+          almost.push({
+            color: c,
+            have: has1 ? r1 : r2,
+            missing: has1 ? r2 : r1
+          });
+        }
+      });
+
+      return { mixable, almost };
+    }
+
+    // 计算跨品种传色提示（针对当前花种缺少的核心底色）
+    function computeTransferHints(speciesId) {
+      const owned = getOwnedSet(speciesId);
+      const allSpecies = getAllSpecies();
+      const baseColors = COLORS.filter(c => c.group === 'base');
+      const hints = [];
+
+      baseColors.forEach(base => {
+        if (owned.has(base.id)) return;
+        const donorNames = allSpecies
+          .filter(s => s.id !== speciesId && getOwnedSet(s.id).has(base.id))
+          .map(s => s.name);
+
+        if (donorNames.length > 0) {
+          hints.push({
+            color: base,
+            donors: donorNames
+          });
+        }
+      });
+
+      return hints;
+    }
+
+    // ==================== 4. 界面渲染函数 ====================
+
+    function renderAll() {
+      renderGlobalProgress();
+      renderSpeciesTabs();
+      renderCurrentSpeciesHeader();
+      renderMixablePanel();
+      renderColorGrids();
+    }
+
+    function renderGlobalProgress() {
+      const allSpecies = getAllSpecies();
+      const totalSlots = allSpecies.length * COLORS.length;
+      let totalOwned = 0;
+
+      allSpecies.forEach(s => {
+        totalOwned += getOwnedSet(s.id).size;
+      });
+
+      const pct = totalSlots > 0 ? Math.round((totalOwned / totalSlots) * 100) : 0;
+      document.getElementById('globalProgressText').textContent = `全岛图鉴总进度：${totalOwned} / ${totalSlots}`;
+      document.getElementById('globalProgressPercent').textContent = `${pct}%`;
+      document.getElementById('globalProgressBar').style.width = `${pct}%`;
+    }
+
+    function renderSpeciesTabs() {
+      const container = document.getElementById('speciesTabs');
+      const allSpecies = getAllSpecies();
+
+      container.innerHTML = allSpecies.map(s => {
+        const isActive = s.id === state.currentSpeciesId;
+        const count = getOwnedSet(s.id).size;
+        const isComplete = count === COLORS.length;
+        const activeClass = isActive
+          ? 'bg-pink-400 text-white border-pink-400 shadow-sm'
+          : 'bg-[#FFFBF7] text-[#6E5A50] border-pink-100 hover:bg-pink-50';
+
+        return `
+          <button onclick="selectSpecies('${s.id}')"
+            class="shrink-0 px-3.5 py-2 rounded-2xl border text-left transition cursor-pointer flex items-center gap-2 ${activeClass}">
+            <div>
+              <div class="text-xs sm:text-sm font-bold leading-tight">${escapeHtml(s.name)}</div>
+              <div class="text-[10px] opacity-80">${escapeHtml(s.en || '自定义花种')}</div>
+            </div>
+            <span class="px-1.5 py-0.5 rounded-lg text-[10px] font-bold ${isActive ? 'bg-white/25 text-white' : (isComplete ? 'bg-emerald-100 text-emerald-700' : 'bg-pink-100/70 text-pink-600')}">
+              ${count}/${COLORS.length}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderCurrentSpeciesHeader() {
+      const sp = getCurrentSpecies();
+      const ownedCount = getOwnedSet(sp.id).size;
+      const isCustom = state.customSpecies.some(s => s.id === sp.id);
+
+      document.getElementById('currentSpeciesTitle').textContent = sp.name;
+      document.getElementById('currentSpeciesEn').textContent = sp.en || '自定义';
+      document.getElementById('currentSpeciesCount').textContent = `已收集 ${ownedCount} / ${COLORS.length}`;
+
+      const fillBtn = document.getElementById('fillNativeBtn');
+      if (sp.native && sp.native.length > 0) {
+        fillBtn.classList.remove('hidden');
+      } else {
+        fillBtn.classList.add('hidden');
+      }
+
+      const delBtn = document.getElementById('deleteCustomBtn');
+      if (isCustom) {
+        delBtn.classList.remove('hidden');
+      } else {
+        delBtn.classList.add('hidden');
+      }
+    }
+
+    function renderColorChip(colorId) {
+      const c = COLOR_MAP[colorId];
+      if (!c) return '';
+      return `
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold swatch-ring"
+              style="background-color: ${c.hex}; color: ${c.darkText ? '#5A4A42' : '#FFFFFF'}">
+          ${c.name}
+        </span>
+      `;
+    }
+
+    function renderMixablePanel() {
+      const sp = getCurrentSpecies();
+      const { mixable, almost } = computeMixStatus(sp.id);
+      const ownedCount = getOwnedSet(sp.id).size;
+
+      const badge = document.getElementById('mixableBadge');
+      const container = document.getElementById('mixableContainer');
+      const emptyArea = document.getElementById('emptyMixableArea');
+
+      badge.textContent = `${mixable.length} 种可混`;
+
+      if (mixable.length > 0) {
+        container.classList.remove('hidden');
+        emptyArea.classList.add('hidden');
+
+        container.innerHTML = mixable.map(c => {
+          const [r1, r2] = c.recipe;
+          return `
+            <div class="bg-white rounded-2xl p-3.5 border border-pink-200/80 shadow-xs flex flex-col justify-between gap-3 hover:shadow-md transition">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-xl swatch-ring shrink-0" style="background-color: ${c.hex}"></div>
+                  <div>
+                    <div class="text-sm font-bold text-[#5A4A42]">${c.name}</div>
+                    <div class="text-[10px] text-[#A39188]">${c.en}</div>
+                  </div>
+                </div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-500">✨可混</span>
+              </div>
+
+              <div class="flex items-center justify-center gap-1.5 bg-[#FFFBF7] py-1.5 px-2 rounded-xl border border-pink-100/60">
+                ${renderColorChip(r1)}
+                <span class="text-xs font-bold text-pink-400">+</span>
+                ${renderColorChip(r2)}
+                <span class="text-xs font-bold text-pink-400">=</span>
+                ${renderColorChip(c.id)}
+              </div>
+
+              <button onclick="markOwnedQuick('${c.id}')"
+                class="w-full py-2 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 hover:from-pink-500 hover:to-rose-500 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-98">
+                🎉 种出来啦！标记拥有
+              </button>
+            </div>
+          `;
+        }).join('');
+      } else {
+        container.classList.add('hidden');
+        emptyArea.classList.remove('hidden');
+
+        const emojiEl = document.getElementById('emptyMixableEmoji');
+        const titleEl = document.getElementById('emptyMixableTitle');
+        const descEl = document.getElementById('emptyMixableDesc');
+
+        if (ownedCount === COLORS.length) {
+          emojiEl.textContent = '🏆';
+          titleEl.textContent = `太强啦！【${sp.name}】已经全 27 色大满贯毕业！`;
+          descEl.textContent = '快切换下一个花种继续你的凯蒂猫种花霸业吧～';
+        } else {
+          emojiEl.textContent = '🌼';
+          titleEl.textContent = '当前暂时没有可直接混出的新颜色';
+          descEl.textContent = '你可以点击下方色块勾选已有的花色，或者参考下面的跨品种传色建议哦～';
+        }
+
+        // 渲染跨品种传色提示
+        const hints = computeTransferHints(sp.id);
+        const hintsBox = document.getElementById('transferHintsBox');
+        const hintsList = document.getElementById('transferHintsList');
+
+        if (hints.length > 0 && ownedCount < COLORS.length) {
+          hintsBox.classList.remove('hidden');
+          hintsList.innerHTML = hints.map(h => {
+            const donorStr = h.donors.slice(0, 3).map(d => `【${escapeHtml(d)}】`).join('、') + (h.donors.length > 3 ? '等' : '');
+            return `
+              <div class="flex items-start gap-2 bg-white/70 rounded-xl px-2.5 py-2 border border-amber-100">
+                <span class="w-4 h-4 rounded-full swatch-ring shrink-0 mt-0.5" style="background-color: ${h.color.hex}"></span>
+                <span>缺少 <b>${h.color.name}</b>：可以用 ${donorStr} 的${h.color.name}渐变/图案花跨品种传色过来哦！</span>
+              </div>
+            `;
+          }).join('');
+        } else {
+          hintsBox.classList.add('hidden');
+        }
+      }
+
+      // 渲染“还差 1 种颜色就能混”的候选清单
+      const almostWrapper = document.getElementById('almostMixableWrapper');
+      const almostToggleText = document.getElementById('almostMixableToggleText');
+      const almostList = document.getElementById('almostMixableList');
+      const almostArrow = document.getElementById('almostArrow');
+
+      if (almost.length > 0) {
+        almostWrapper.classList.remove('hidden');
+        almostToggleText.textContent = `👀 查看「还差 1 种颜色就能混」的候选清单 (${almost.length})`;
+        almostArrow.style.transform = showAlmostList ? 'rotate(180deg)' : 'rotate(0deg)';
+        almostList.classList.toggle('hidden', !showAlmostList);
+
+        almostList.innerHTML = almost.map(item => `
+          <div class="bg-white/80 rounded-xl p-2.5 border border-pink-100 flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-lg swatch-ring shrink-0" style="background-color: ${item.color.hex}"></span>
+              <span class="font-bold text-[#5A4A42]">${item.color.name}</span>
+            </div>
+            <div class="text-[11px] text-[#8C7A70] flex items-center gap-1">
+              <span>差</span>
+              ${renderColorChip(item.missing)}
+            </div>
+          </div>
+        `).join('');
+      } else {
+        almostWrapper.classList.add('hidden');
+      }
+    }
+
+    function renderColorGrids() {
+      const sp = getCurrentSpecies();
+      const owned = getOwnedSet(sp.id);
+      const { mixable } = computeMixStatus(sp.id);
+      const mixableSet = new Set(mixable.map(c => c.id));
+
+      const groups = [
+        { key: 'base', elId: 'gridBase', countId: 'countBase' },
+        { key: 'dark', elId: 'gridDark', countId: 'countDark' },
+        { key: 'tint', elId: 'gridTint', countId: 'countTint' }
+      ];
+
+      groups.forEach(g => {
+        const list = COLORS.filter(c => c.group === g.key);
+        const ownedInGroup = list.filter(c => owned.has(c.id)).length;
+        document.getElementById(g.countId).textContent = `${ownedInGroup}/${list.length}`;
+
+        const container = document.getElementById(g.elId);
+        container.innerHTML = list.map(c => {
+          const isOwned = owned.has(c.id);
+          const isMixable = mixableSet.has(c.id);
+          const recipeText = c.recipe
+            ? `${COLOR_MAP[c.recipe[0]].name} + ${COLOR_MAP[c.recipe[1]].name}`
+            : '原生 / 跨种传色';
+
+          let cardClass = 'bg-[#FFFBF7]/60 border-stone-200/70 opacity-75 hover:opacity-100';
+          let badgeHtml = '';
+
+          if (isOwned) {
+            cardClass = 'bg-emerald-50/60 border-emerald-400 shadow-xs opacity-100';
+            badgeHtml = `<span class="absolute top-2 right-2 w-5 h-5 rounded-full bg-emerald-400 text-white text-[11px] font-bold flex items-center justify-center shadow-xs">✓</span>`;
+          } else if (isMixable) {
+            cardClass = 'bg-pink-50/70 border-pink-400 mixable-glow opacity-100';
+            badgeHtml = `<span class="absolute top-2 right-2 px-1.5 py-0.5 rounded-full bg-pink-400 text-white text-[10px] font-bold shadow-xs">✨可混</span>`;
+          }
+
+          return `
+            <button onclick="toggleColor('${c.id}')"
+              class="relative text-left p-3 rounded-2xl border-2 transition cursor-pointer active:scale-95 flex flex-col gap-2 ${cardClass}">
+              ${badgeHtml}
+              <div class="w-8 h-8 rounded-xl swatch-ring" style="background-color: ${c.hex}"></div>
+              <div>
+                <div class="text-xs sm:text-sm font-bold text-[#5A4A42] leading-tight">${c.name}</div>
+                <div class="text-[10px] text-[#9C8980] mt-0.5 truncate">${recipeText}</div>
+              </div>
+            </button>
+          `;
+        }).join('');
+      });
+    }
+
+    // ==================== 5. 交互操作 ====================
+
+    function selectSpecies(speciesId) {
+      state.currentSpeciesId = speciesId;
+      saveState();
+      renderAll();
+    }
+
+    function toggleColor(colorId) {
+      const spId = state.currentSpeciesId;
+      const owned = getOwnedSet(spId);
+      if (owned.has(colorId)) {
+        owned.delete(colorId);
+      } else {
+        owned.add(colorId);
+      }
+      state.owned[spId] = Array.from(owned);
+      saveState();
+      renderAll();
+    }
+
+    function markOwnedQuick(colorId) {
+      const spId = state.currentSpeciesId;
+      const owned = getOwnedSet(spId);
+      owned.add(colorId);
+      state.owned[spId] = Array.from(owned);
+      saveState();
+      renderAll();
+      showToast(`🎉 已标记拥有「${COLOR_MAP[colorId].name}」，快看看有没有解锁新混色！`);
+    }
+
+    function fillNativeColors() {
+      const sp = getCurrentSpecies();
+      if (!sp.native || sp.native.length === 0) return;
+      const owned = getOwnedSet(sp.id);
+      sp.native.forEach(c => owned.add(c));
+      state.owned[sp.id] = Array.from(owned);
+      saveState();
+      renderAll();
+      showToast(`🌱 已为「${sp.name}」填入默认原生色！`);
+    }
+
+    function askClearCurrent() {
+      const sp = getCurrentSpecies();
+      openConfirm(
+        `清空「${sp.name}」？`,
+        '这会取消勾选当前花种的所有颜色，不影响其他花种。',
+        () => {
+          state.owned[sp.id] = [];
+          saveState();
+          renderAll();
+          showToast(`🧹 已清空「${sp.name}」的记录`);
+        }
+      );
+    }
+
+    function askDeleteCustom() {
+      const sp = getCurrentSpecies();
+      openConfirm(
+        `删除自定义花种「${sp.name}」？`,
+        '删除后该花种及其颜色记录将被移除。',
+        () => {
+          state.customSpecies = state.customSpecies.filter(s => s.id !== sp.id);
+          delete state.owned[sp.id];
+          state.currentSpeciesId = BUILTIN_SPECIES[0].id;
+          saveState();
+          renderAll();
+          showToast(`🗑️ 已删除花种「${sp.name}」`);
+        }
+      );
+    }
+
+    function toggleAlmostList() {
+      showAlmostList = !showAlmostList;
+      renderMixablePanel();
+    }
+
+    // ==================== 6. 自定义花种弹窗 ====================
+
+    function initNewSpeciesPicker() {
+      newSpeciesSelectedNatives.clear();
+      document.getElementById('newSpeciesName').value = '';
+      document.getElementById('newSpeciesEn').value = '';
+      const picker = document.getElementById('newSpeciesNativePicker');
+      picker.innerHTML = COLORS.map(c => `
+        <button type="button" onclick="toggleNewSpeciesNative('${c.id}', this)"
+          class="px-2 py-1 rounded-lg border border-pink-100 bg-white text-[11px] font-medium flex items-center gap-1 cursor-pointer transition">
+          <span class="w-3 h-3 rounded-full swatch-ring" style="background-color: ${c.hex}"></span>
+          <span>${c.name}</span>
+        </button>
+      `).join('');
+    }
+
+    function toggleNewSpeciesNative(colorId, btn) {
+      if (newSpeciesSelectedNatives.has(colorId)) {
+        newSpeciesSelectedNatives.delete(colorId);
+        btn.classList.remove('ring-2', 'ring-pink-400', 'bg-pink-50');
+      } else {
+        newSpeciesSelectedNatives.add(colorId);
+        btn.classList.add('ring-2', 'ring-pink-400', 'bg-pink-50');
+      }
+    }
+
+    function saveNewSpecies() {
+      const name = document.getElementById('newSpeciesName').value.trim();
+      const en = document.getElementById('newSpeciesEn').value.trim();
+      if (!name) {
+        showToast('请先输入花种中文名哦～');
+        return;
+      }
+      const newId = 'custom_' + Date.now();
+      const natives = Array.from(newSpeciesSelectedNatives);
+      state.customSpecies.push({ id: newId, name, en, native: natives });
+      if (natives.length > 0) {
+        state.owned[newId] = [...natives];
+      }
+      state.currentSpeciesId = newId;
+      saveState();
+      closeModal('addSpeciesModal');
+      renderAll();
+      showToast(`🌷 已添加新花种「${name}」！`);
+    }
+
+    // ==================== 7. 配方路径树速查器 ====================
+
+    function initTreeSelect() {
+      const select = document.getElementById('treeColorSelect');
+      const mixableColors = COLORS.filter(c => c.recipe);
+      select.innerHTML = mixableColors.map(c => `
+        <option value="${c.id}">${c.name} (${c.en})</option>
+      `).join('');
+      select.value = 'blush'; // 默认展示腮红粉（最经典的多层路径）
+      renderRecipeTree();
+    }
+
+    function buildTreeNodeHtml(colorId, ownedSet, depth = 0) {
+      const c = COLOR_MAP[colorId];
+      const isOwned = ownedSet.has(colorId);
+      const statusBadge = isOwned
+        ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 font-bold">已有 ✓</span>`
+        : `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-500">未有</span>`;
+
+      const indentStyle = depth > 0 ? `margin-left: ${depth * 18}px` : '';
+
+      if (!c.recipe) {
+        return `
+          <div style="${indentStyle}" class="flex items-center gap-2 py-1.5 px-2.5 rounded-xl bg-white border border-stone-100">
+            <span class="text-xs text-stone-400">└─</span>
+            ${renderColorChip(c.id)}
+            <span class="text-[11px] text-[#9C8980]">核心底色（原生/跨种传色）</span>
+            <span class="ml-auto">${statusBadge}</span>
+          </div>
+        `;
+      }
+
+      const [r1, r2] = c.recipe;
+      return `
+        <div class="space-y-1.5">
+          <div style="${indentStyle}" class="flex items-center gap-2 py-1.5 px-2.5 rounded-xl bg-white border border-amber-200/70 shadow-2xs">
+            ${depth > 0 ? '<span class="text-xs text-amber-400">└─</span>' : '<span class="text-xs">🎯</span>'}
+            ${renderColorChip(c.id)}
+            <span class="text-[11px] text-[#8C7A70]">= ${COLOR_MAP[r1].name} + ${COLOR_MAP[r2].name}</span>
+            <span class="ml-auto">${statusBadge}</span>
+          </div>
+          ${buildTreeNodeHtml(r1, ownedSet, depth + 1)}
+          ${buildTreeNodeHtml(r2, ownedSet, depth + 1)}
+        </div>
+      `;
+    }
+
+    function renderRecipeTree() {
+      const targetId = document.getElementById('treeColorSelect').value;
+      const ownedSet = getOwnedSet(state.currentSpeciesId);
+      const container = document.getElementById('recipeTreeContent');
+      container.innerHTML = buildTreeNodeHtml(targetId, ownedSet, 0);
+    }
+
+    // ==================== 8. 全图鉴二维矩阵 ====================
+
+    function renderMatrixTable() {
+      const table = document.getElementById('matrixTable');
+      const allSpecies = getAllSpecies();
+
+      const headerHtml = `
+        <thead class="bg-pink-50 sticky top-0 z-10">
+          <tr>
+            <th class="sticky left-0 z-20 bg-pink-50 px-3 py-2 text-left font-bold text-[#5A4A42] border-b border-r border-pink-100 min-w-[110px]">
+              花种 \\ 颜色
+            </th>
+            ${COLORS.map(c => `
+              <th class="px-1.5 py-2 text-center border-b border-pink-100 min-w-[44px]" title="${c.name} (${c.en})">
+                <div class="w-5 h-5 mx-auto rounded-md swatch-ring mb-1" style="background-color: ${c.hex}"></div>
+                <div class="text-[10px] font-medium text-[#6E5A50] leading-none">${c.name}</div>
+              </th>
+            `).join('')}
+          </tr>
+        </thead>
+      `;
+
+      const bodyHtml = `
+        <tbody>
+          ${allSpecies.map(sp => {
+            const owned = getOwnedSet(sp.id);
+            return `
+              <tr class="hover:bg-pink-50/30 transition">
+                <td class="sticky left-0 z-10 bg-white px-3 py-2 font-bold text-[#5A4A42] border-b border-r border-pink-100 whitespace-nowrap">
+                  ${escapeHtml(sp.name)}
+                  <span class="text-[10px] font-normal text-pink-500 ml-1">${owned.size}/27</span>
+                </td>
+                ${COLORS.map(c => {
+                  const has = owned.has(c.id);
+                  return `
+                    <td onclick="toggleMatrixCell('${sp.id}', '${c.id}')"
+                        class="text-center border-b border-pink-50 cursor-pointer hover:bg-pink-100/50 transition p-1">
+                      ${has
+                        ? `<span class="inline-flex w-5 h-5 rounded-full bg-emerald-400 text-white text-[10px] font-bold items-center justify-center">✓</span>`
+                        : `<span class="inline-block w-2 h-2 rounded-full bg-stone-200"></span>`
+                      }
+                    </td>
+                  `;
+                }).join('')}
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      `;
+
+      table.innerHTML = headerHtml + bodyHtml;
+    }
+
+    function toggleMatrixCell(speciesId, colorId) {
+      const owned = getOwnedSet(speciesId);
+      if (owned.has(colorId)) {
+        owned.delete(colorId);
+      } else {
+        owned.add(colorId);
+      }
+      state.owned[speciesId] = Array.from(owned);
+      saveState();
+      renderMatrixTable();
+      renderAll();
+    }
+
+    // ==================== 9. 存档导出与导入 ====================
+
+    function openBackupModalData() {
+      document.getElementById('backupTextarea').value = JSON.stringify(state);
+    }
+
+    function copyBackupJson() {
+      const textarea = document.getElementById('backupTextarea');
+      textarea.select();
+      textarea.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('📋 存档 JSON 已复制到剪贴板！');
+      } catch (e) {
+        showToast('复制失败，请手动全选文本框内容复制哦～');
+      }
+    }
+
+    function importBackupJson() {
+      const raw = document.getElementById('backupTextarea').value.trim();
+      if (!raw) {
+        showToast('请先粘贴存档 JSON 内容哦～');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || !parsed.owned) {
+          throw new Error('格式不对');
+        }
+        state.currentSpeciesId = parsed.currentSpeciesId || 'dandelily';
+        state.customSpecies = Array.isArray(parsed.customSpecies) ? parsed.customSpecies : [];
+        state.owned = parsed.owned;
+        saveState();
+        closeModal('backupModal');
+        renderAll();
+        showToast('📥 存档导入成功！进度已恢复～');
+      } catch (e) {
+        showToast('❌ 存档格式有误，请确认粘贴了完整的 JSON！');
+      }
+    }
+
+    // ==================== 10. 弹窗与工具函数 ====================
+
+    function openModal(id) {
+      if (id === 'addSpeciesModal') initNewSpeciesPicker();
+      if (id === 'treeModal') initTreeSelect();
+      if (id === 'matrixModal') renderMatrixTable();
+      if (id === 'backupModal') openBackupModalData();
+
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function openConfirm(title, desc, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmDesc').textContent = desc;
+      confirmCallback = onOk;
+      openModal('confirmModal');
+    }
+
+    document.getElementById('confirmOkBtn').addEventListener('click', () => {
+      closeModal('confirmModal');
+      if (typeof confirmCallback === 'function') {
+        confirmCallback();
+        confirmCallback = null;
+      }
+    });
+
+    // 点击遮罩层关闭弹窗
+    ['addSpeciesModal', 'treeModal', 'matrixModal', 'backupModal', 'confirmModal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', (e) => {
+        if (e.target.id === id) closeModal(id);
+      });
+    });
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==================== 11. 初始化 ====================
+    window.onload = function () {
+      loadState();
+      renderAll();
+    };
+  </script>
+</body>
+</html>
